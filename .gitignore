@@ -6,6 +6,7 @@ __pycache__/
 .env
 .env.*
 *.mp4
+!/christmas_tree.mp4
 *.mov
 Screenshot*.png
 /preview.png

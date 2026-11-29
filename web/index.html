@@ -12,8 +12,8 @@
     body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: .75rem; }
     main { width: min(100%, max(16rem, calc((100svh - 6rem) * 792 / 1036))); }
     .stage { position: relative; margin: 0; aspect-ratio: 792 / 1036; }
-    .stage img, .stage canvas { display: block; width: 100%; height: 100%; }
-    .stage img { position: absolute; inset: 0; }
+    .stage canvas { display: block; width: 100%; height: 100%; }
+    .stage canvas:not(.ready) { visibility: hidden; }
     nav { margin-top: .55rem; display: flex; flex-wrap: wrap; gap: .35rem .7rem; align-items: center; }
     button, a { color: inherit; font: inherit; }
     button { min-height: 2.75rem; border: 1px solid #354155; background: #0f1625; padding: .35rem .55rem; cursor: pointer; }
@@ -22,7 +22,7 @@
     button:focus-visible, a:focus-visible { outline: 2px solid #ffd058; outline-offset: 3px; }
     a { text-underline-offset: .24em; }
     nav a { margin-inline-start: auto; }
-    .status { margin: .35rem 0 0; min-height: 1.4rem; font-size: .875rem; }
+    .status { position: absolute; inset: 50% 0 auto; translate: 0 -50%; margin: 0; text-align: center; font-size: .875rem; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -30,22 +30,21 @@
   <main aria-label="ASCII Christmas Tree">
     <figure class="stage" aria-label="原版 ASCII 聖誕樹，帶有彩燈、禮物和飄雪">
       <canvas width="792" height="1036" role="img" aria-label="即時渲染的原版 ASCII 聖誕樹"></canvas>
-      <img id="preview" alt="原版聖誕樹預覽" src="https://raw.githubusercontent.com/DOGEUNNKIM/ascii-christmas-tree/112769622691c179cac2ea2b471df7b73595c75f/docs/preview.png">
+      <p id="status" class="status" role="status">載入 Python 動畫…</p>
     </figure>
     <nav aria-label="動畫控制">
       <button id="pause" type="button" aria-keyshortcuts="Space Escape" disabled>暫停</button>
       <button id="restart" type="button" aria-keyshortcuts="R" disabled>重播</button>
       <button id="save" type="button" aria-keyshortcuts="S" disabled>截圖</button>
-      <a href="https://github.com/DOGEUNNKIM/ascii-christmas-tree">原始專案</a>
+      <a id="source" href="https://github.com/Rickeykaiiii/ascii-christmas-tree/blob/main/christmas_tree.py">Python 原始碼</a>
     </nav>
-    <p id="status" class="status" role="status">載入原版即時動畫…</p>
     <p id="fallback" hidden><a href="https://github.com/DOGEUNNKIM/ascii-christmas-tree/blob/112769622691c179cac2ea2b471df7b73595c75f/christmas_tree.mp4">觀看作者提供的原版影片</a></p>
     <noscript>請啟用 JavaScript 以播放即時動畫，或前往原始專案觀看影片。</noscript>
   </main>
   <script type="module">
     const canvas = document.querySelector('canvas');
     const context = canvas.getContext('2d', { alpha: false });
-    const preview = document.querySelector('#preview');
+    const source = document.querySelector('#source');
     const pause = document.querySelector('#pause');
     const restart = document.querySelector('#restart');
     const save = document.querySelector('#save');
@@ -58,7 +57,7 @@
     let failed = false;
     let busy = false;
     let paused = reducedMotion.matches;
-    let time = 17;
+    let time = paused ? 17 : 0;
     let started = performance.now();
     let lastRequest = -Infinity;
     let version = 0;
@@ -105,8 +104,8 @@
       if (ready) return;
       ready = true;
       started = performance.now();
-      preview.hidden = true;
-      status.textContent = '';
+      canvas.classList.add('ready');
+      status.hidden = true;
       pause.disabled = restart.disabled = save.disabled = false;
       if (!paused) frameRequest = requestAnimationFrame(animate);
     }
@@ -117,6 +116,7 @@
       cancelAnimationFrame(frameRequest);
       worker?.terminate();
       status.textContent = '原版即時動畫目前無法載入。';
+      status.hidden = false;
       fallback.hidden = false;
       pause.disabled = restart.disabled = save.disabled = true;
     }
@@ -155,7 +155,12 @@
     });
 
     try {
-      worker = new Worker('./original-renderer.js', { type: 'module' });
+      const response = await fetch('./source-revision.json', { cache: 'no-cache' });
+      if (!response.ok) throw new Error(`Source revision request failed (${response.status})`);
+      const { revision } = await response.json();
+      if (!/^[0-9a-f]{40}$/.test(revision)) throw new Error('Invalid source revision');
+      source.href = `https://github.com/Rickeykaiiii/ascii-christmas-tree/blob/${revision}/christmas_tree.py`;
+      worker = new Worker(`./original-renderer.js?revision=${revision}`, { type: 'module' });
       worker.addEventListener('message', receiveFrame);
       worker.addEventListener('error', event => showError(event.message));
       pause.textContent = paused ? '繼續' : '暫停';

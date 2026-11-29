@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'web/**'
+      - 'christmas_tree.py'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -23,6 +24,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/configure-pages@v5
+      - name: Record the exact Python source revision
+        run: printf '{"revision":"%s"}\n' "$GITHUB_SHA" > web/source-revision.json
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web

@@ -1,5 +1,4 @@
 const runtimeURL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-const originalURL = 'https://raw.githubusercontent.com/DOGEUNNKIM/ascii-christmas-tree/112769622691c179cac2ea2b471df7b73595c75f/';
 const fontURL = 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono.ttf';
 
 async function fetchBytes(url) {
@@ -8,10 +7,10 @@ async function fetchBytes(url) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-export async function createRenderer(python) {
+export async function createRenderer(python, sourceURL) {
   const [, source, font] = await Promise.all([
     python.loadPackage(['numpy', 'pygame-ce']),
-    fetchBytes(`${originalURL}christmas_tree.py`),
+    fetchBytes(sourceURL),
     fetchBytes(fontURL),
   ]);
   python.FS.writeFile('/christmas_tree.py', source);
@@ -58,9 +57,11 @@ render_frame
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  const revision = new URL(import.meta.url).searchParams.get('revision');
+  const sourceURL = `https://raw.githubusercontent.com/Rickeykaiiii/ascii-christmas-tree/${revision}/christmas_tree.py`;
   const init = import(`${runtimeURL}pyodide.mjs`)
     .then(({ loadPyodide }) => loadPyodide({ indexURL: runtimeURL }))
-    .then(createRenderer);
+    .then(python => createRenderer(python, sourceURL));
 
   init.catch(error => self.postMessage({ error: error.message }));
   self.addEventListener('message', async ({ data }) => {

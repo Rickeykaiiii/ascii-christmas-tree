@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0e0a">
+  <title>ASCII 聖誕樹</title>
+  <style>
+    :root {
+      --color-bg: #0a0e0a;
+      --color-surface: #0f150f;
+      --color-text: #eff8ec;
+      --color-text-muted: #9bb09e;
+      --color-primary: #81eaa1;
+      --color-accent: #ffca69;
+      --color-border: #304436;
+      --color-needle-dark: #296344;
+      --color-needle-mid: #439361;
+      --color-needle-light: #69be80;
+      --color-needle-tip: #a0e0a6;
+      --color-snow: #c8ddd9;
+      --color-snow-dim: #658779;
+      --color-red: #ff887c;
+      --color-blue: #91d5ec;
+      --color-wood: #ad8563;
+      --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+      --page-padding: clamp(1.5rem, 5vh, 4rem);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 280px;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font: 1rem/1.55 var(--font-mono);
+    }
+    main {
+      width: min(100% - 3rem, 72rem);
+      margin-inline: auto;
+      min-height: 100svh;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 21rem);
+      grid-template-areas: 'stage intro' 'stage controls';
+      grid-template-rows: 1fr 1fr;
+      column-gap: clamp(2rem, 5vw, 5rem);
+      padding-block: var(--page-padding);
+    }
+    .intro { grid-area: intro; align-self: end; padding-bottom: 1.5rem; }
+    .intro p { margin: 0; color: var(--color-text-muted); }
+    h1 {
+      margin: 0 0 .8rem;
+      font-size: clamp(2rem, 5.2vw, 4.2rem);
+      font-weight: 650;
+      letter-spacing: -.07em;
+      line-height: 1.05;
+    }
+    h1 span { display: block; color: var(--color-primary); }
+    .stage {
+      grid-area: stage;
+      align-self: center;
+      margin: 0;
+      width: min(100%, calc((100svh - var(--page-padding) - var(--page-padding)) * 1.04));
+      justify-self: center;
+      aspect-ratio: 1.04;
+      position: relative;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+    }
+    .stage::after {
+      content: '';
+      position: absolute;
+      inset: .5rem;
+      pointer-events: none;
+      border: 1px solid var(--color-border);
+      clip-path: polygon(0 0, 100% 0, 100% 1rem, 0 1rem, 0 calc(100% - 1rem), 100% calc(100% - 1rem), 100% 100%, 0 100%);
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .controls { grid-area: controls; align-self: start; }
+    .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+    button {
+      padding: .55rem .8rem;
+      min-height: 44px;
+      border: 1px solid var(--color-border);
+      background: var(--color-surface);
+      color: var(--color-primary);
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover, button:active { background: var(--color-primary); color: var(--color-bg); }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+    kbd { margin-inline-start: .5ch; font: inherit; font-size: .78em; opacity: .78; }
+    .source { margin: 1.4rem 0 0; }
+    .source a { color: var(--color-text-muted); text-underline-offset: .25em; }
+    .source a:hover { color: var(--color-text); }
+    @media (max-width: 700px) {
+      main {
+        width: min(100% - 2rem, 36rem);
+        min-height: auto;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'intro' 'stage' 'controls';
+        grid-template-rows: auto;
+        gap: 1rem;
+      }
+      .intro { padding: 0; }
+      h1 { margin-bottom: .4rem; letter-spacing: -.05em; }
+      h1 span { display: inline; }
+      .stage { width: 100%; aspect-ratio: .95; }
+      .source { margin-top: 1rem; }
+      kbd { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1><span>ASCII</span> 聖誕樹</h1>
+      <p>即時渲染的旋轉聖誕樹</p>
+    </header>
+    <figure class="stage">
+      <canvas id="tree" role="img" aria-label="由字元組成的聖誕樹，帶有彩燈、星星和飄雪"></canvas>
+      <noscript>請啟用 JavaScript，讓聖誕樹開始動起來。</noscript>
+    </figure>
+    <div class="controls">
+      <div class="buttons">
+        <button id="pause" type="button" aria-keyshortcuts="Space"><span>暫停</span> <kbd aria-hidden="true">Space</kbd></button>
+        <button id="replay" type="button" aria-keyshortcuts="R">重播 <kbd aria-hidden="true">R</kbd></button>
+      </div>
+      <p class="source"><a href="https://github.com/DOGEUNNKIM/ascii-christmas-tree">原始 Python 專案 <span aria-hidden="true">↗</span></a></p>
+    </div>
+  </main>
+  <script>
+    const canvas = document.querySelector('#tree');
+    const context = canvas.getContext('2d', { alpha: false });
+    const pauseButton = document.querySelector('#pause');
+    const pauseLabel = pauseButton.querySelector('span');
+    const replayButton = document.querySelector('#replay');
+    const colors = getComputedStyle(document.documentElement);
+    const canvasFont = colors.getPropertyValue('--font-mono').trim();
+    const color = name => colors.getPropertyValue(`--color-${name}`).trim();
+    const background = color('surface');
+    const greens = ['needle-dark', 'needle-mid', 'needle-light', 'needle-tip'].map(color);
+    const bulbs = ['accent', 'red', 'blue', 'text'].map(color);
+    const paleSnow = color('snow');
+    const dimSnow = color('snow-dim');
+    const amber = color('accent');
+    const wood = color('wood');
+    const tau = 2 * Math.PI;
+    let randomState = 8371;
+    function random() {
+      randomState = (Math.imul(1664525, randomState) + 1013904223) >>> 0;
+      return randomState / 4294967296;
+    }
+
+    const needles = [];
+    const lights = [];
+    const branches = 7;
+    const needleCharacters = '+x/\\v*';
+    for (let layer = 0; layer < branches; layer++) {
+      const base = .48 + .42 * layer;
+      const breadth = 1.71 - .222 * layer;
+      const twigs = 10 - Math.floor(layer / 2);
+      for (let twig = 0; twig < twigs; twig++) {
+        const angle = tau * twig / twigs + layer * .57;
+        for (let i = 0; i < 27; i++) {
+          const position = Math.sqrt(random());
+          const direction = angle + (random() - .5) * (.9 - .47 * position);
+          const radius = breadth * position * (.79 + random() * .25);
+          needles.push({
+            x: Math.cos(direction) * radius,
+            z: Math.sin(direction) * radius,
+            y: base + (1 - position) * .72 + (random() - .5) * .23,
+            glyph: needleCharacters[Math.floor(random() * needleCharacters.length)],
+            hue: random(),
+          });
+        }
+        const ornamentAngle = angle + (random() - .5) * .35;
+        const radius = breadth * (.87 + random() * .11);
+        lights.push({
+          x: radius * Math.cos(ornamentAngle),
+          z: radius * Math.sin(ornamentAngle),
+          y: base + random() * .21,
+          phase: random() * tau,
+          fill: bulbs[(layer + twig) % bulbs.length],
+        });
+      }
+    }
+    for (let i = 0; i < 45; i++) {
+      const angle = random() * tau;
+      const radius = random() * .14;
+      needles.push({ x: Math.cos(angle) * radius, z: Math.sin(angle) * radius,
+        y: random() * .7, glyph: i % 2 ? '|' : ':', hue: .5, trunk: true });
+    }
+
+    const starOutline = Array.from({ length: 10 }, (_, i) => {
+      const angle = i * Math.PI / 5;
+      const radius = i % 2 ? .14 : .33;
+      return [Math.sin(angle) * radius, Math.cos(angle) * radius];
+    });
+    const snowflakes = Array.from({ length: 138 }, () => ({
+      x: random(), y: random(), speed: .025 + random() * .13,
+      phase: random() * tau, bright: random() > .83,
+    }));
+    const ground = Array.from({ length: 100 }, () => ({ x: random(), y: random() }));
+
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let time = reducedMotion.matches ? 4 : 0;
+    let paused = reducedMotion.matches;
+    let width = 0;
+    let height = 0;
+    let previousFrame = 0;
+    let animationFrame = 0;
+
+    function draw() {
+      if (!width || !height) return;
+      context.fillStyle = background;
+      context.fillRect(0, 0, width, height);
+      const fontSize = Math.max(7, Math.min(13, Math.round(width / 58)));
+      const cellWidth = fontSize * .64;
+      const cellHeight = fontSize * 1.18;
+      context.font = `600 ${fontSize}px ${canvasFont}`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      const scale = Math.min(width * .235, height * .183);
+      const base = height * .89;
+      const middle = width * .5;
+      const pixels = new Map();
+      function plot(x, y, glyph, fill, depth) {
+        const column = Math.round(x / cellWidth);
+        const row = Math.round(y / cellHeight);
+        const index = `${column},${row}`;
+        if (depth >= (pixels.get(index)?.depth ?? -Infinity)) {
+          pixels.set(index, { x: Math.round(column * cellWidth), y: Math.round(row * cellHeight), glyph, fill, depth });
+        }
+      }
+
+      for (const flake of snowflakes) {
+        const x = (1 + flake.x + Math.sin(time * .8 + flake.phase) * .035) % 1;
+        const y = (flake.y + time * flake.speed) % 1;
+        plot(width * (.04 + .92 * x), height * (.035 + .92 * y),
+          flake.bright ? '*' : '.', flake.bright ? paleSnow : dimSnow, -20);
+      }
+      for (const point of ground) {
+        plot(middle + (point.x - .5) * scale * 4.1, base + scale * (.2 + point.y * .28),
+          point.y > .5 ? '.' : '_', dimSnow, -10);
+      }
+
+      const angle = time * .43;
+      const sine = Math.sin(angle);
+      const cosine = Math.cos(angle);
+      const reveal = Math.min(4.2, .25 + time * 1.37);
+      function place(point, glyph, fill, offset = 0) {
+        const x = point.x * cosine - point.z * sine;
+        const z = point.x * sine + point.z * cosine;
+        const perspective = 8 / (8 - z);
+        plot(middle + x * scale * perspective,
+          base - (point.y * perspective - z * .09) * scale, glyph, fill, z + offset);
+      }
+      for (const point of needles) {
+        if (point.y > reveal) continue;
+        const light = point.x * sine + point.z * cosine;
+        const luminance = Math.max(0, Math.min(3, Math.floor(point.hue * 2.8 + light * .52)));
+        place(point, point.glyph, point.trunk ? wood : greens[luminance]);
+      }
+      for (const lamp of lights) {
+        if (lamp.y > reveal) continue;
+        const shining = Math.sin(time * 2.3 + lamp.phase) > -.25;
+        place(lamp, shining ? '*' : 'o', shining ? lamp.fill : greens[1], .1);
+      }
+      if (reveal > 3.65) {
+        const starY = base - 3.83 * scale;
+        for (let i = 0; i < starOutline.length; i++) {
+          const [startX, startY] = starOutline[i];
+          const [endX, endY] = starOutline[(i + 1) % starOutline.length];
+          for (let step = 0; step < 5; step++) {
+            const progress = step / 5;
+            plot(middle + (startX + (endX - startX) * progress) * scale,
+              starY - (startY + (endY - startY) * progress) * scale, '+', amber, 10);
+          }
+        }
+        plot(middle, starY, '*', paleSnow, 12);
+      }
+      for (const point of pixels.values()) {
+        context.fillStyle = point.fill;
+        context.fillText(point.glyph, point.x, point.y);
+      }
+    }
+
+    function resize() {
+      const bounds = canvas.getBoundingClientRect();
+      width = bounds.width;
+      height = bounds.height;
+      const pixelRatio = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      draw();
+    }
+    function animate(now) {
+      if (previousFrame) time += Math.min((now - previousFrame) / 1000, .1);
+      previousFrame = now;
+      draw();
+      animationFrame = requestAnimationFrame(animate);
+    }
+    function setPaused(next) {
+      cancelAnimationFrame(animationFrame);
+      paused = next;
+      pauseLabel.textContent = paused ? '繼續' : '暫停';
+      previousFrame = 0;
+      if (!paused) animationFrame = requestAnimationFrame(animate);
+    }
+    function replay() {
+      time = 0;
+      setPaused(false);
+      draw();
+    }
+
+    pauseButton.addEventListener('click', () => setPaused(!paused));
+    replayButton.addEventListener('click', replay);
+    document.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target !== document.body) return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        setPaused(!paused);
+      } else if (event.key.toLowerCase() === 'r') {
+        replay();
+      }
+    });
+    reducedMotion.addEventListener('change', event => {
+      if (event.matches) {
+        time = Math.max(time, 4);
+        setPaused(true);
+        draw();
+      }
+    });
+    new ResizeObserver(resize).observe(canvas);
+    window.addEventListener('resize', resize);
+    resize();
+    setPaused(paused);
+  </script>
+</body>
+</html>
